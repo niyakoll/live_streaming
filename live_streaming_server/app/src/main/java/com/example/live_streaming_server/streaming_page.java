@@ -136,26 +136,23 @@ public class streaming_page extends AppCompatActivity {
         frameCaptureThread = new Thread(() -> {
             while (isCapturingFrames && isRunning) {
                 try {
-                    // Capture bitmap safely on main thread
                     runOnUiThread(() -> {
                         Bitmap bitmap = previewView.getBitmap();
                         if (bitmap != null) {
-                            // Compress to JPEG in background thread
                             new Thread(() -> {
                                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                bitmap.compress(Bitmap.CompressFormat.JPEG, 75, baos);  // 75 = good balance
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, 75, baos);
                                 byte[] jpegBytes = baos.toByteArray();
+
                                 sendFrameToAllClients(jpegBytes);
 
-                                appendLog("Captured frame: " + jpegBytes.length + " bytes");
-                                // TODO Step 4: send jpegBytes to clients
+                                appendLog("Captured & sent frame: " + jpegBytes.length + " bytes");
                             }).start();
                         }
                     });
-
-                    Thread.sleep(66);  // ~15 fps
+                    Thread.sleep(66);
                 } catch (InterruptedException e) {
-                    // Normal when stopping
+                    // normal
                 } catch (Exception e) {
                     appendLog("Frame capture error: " + e.getMessage());
                 }
@@ -163,41 +160,79 @@ public class streaming_page extends AppCompatActivity {
         });
         frameCaptureThread.start();
     }
+
     private void sendFrameToAllClients(byte[] jpegBytes) {
         synchronized (connectedClients) {
-            connectedClients.removeIf(out -> {  // remove dead clients
+            connectedClients.removeIf(out -> {
                 try {
-                    // Send 4-byte length first (big-endian)
-                    byte[] lengthBytes = new byte[4];
-                    lengthBytes[0] = (byte) ((jpegBytes.length >> 24) & 0xFF);
-                    lengthBytes[1] = (byte) ((jpegBytes.length >> 16) & 0xFF);
-                    lengthBytes[2] = (byte) ((jpegBytes.length >> 8) & 0xFF);
-                    lengthBytes[3] = (byte) (jpegBytes.length & 0xFF);
+                    // 4-byte length prefix (big-endian)
+                    byte[] length = new byte[4];
+                    length[0] = (byte) ((jpegBytes.length >> 24) & 0xFF);
+                    length[1] = (byte) ((jpegBytes.length >> 16) & 0xFF);
+                    length[2] = (byte) ((jpegBytes.length >> 8) & 0xFF);
+                    length[3] = (byte) (jpegBytes.length & 0xFF);
 
-                    out.write(lengthBytes);
+                    out.write(length);
                     out.write(jpegBytes);
                     out.flush();
-                    return false; // keep client
+                    return false;
                 } catch (IOException e) {
-                    return true; // remove dead client
+                    return true;
                 }
             });
         }
     }
+//this is for MJPEG 
+//    private void sendFrameToAllClients(byte[] jpegBytes) {
+//        synchronized (connectedClients) {
+//            connectedClients.removeIf(out -> {
+//                try {
+//                    String header = "--boundary\r\n" +
+//                            "Content-Type: image/jpeg\r\n" +
+//                            "Content-Length: " + jpegBytes.length + "\r\n\r\n";
+//                    out.write(header.getBytes());
+//                    out.write(jpegBytes);
+//                    out.write("\r\n".getBytes());
+//                    out.flush();
+//                    return false;
+//                } catch (IOException e) {
+//                    return true; // remove dead client
+//                }
+//            });
+//        }
+//    }
+
     private void startServer(){
         isRunning = true;
-        serverThread = new Thread(()->{
-            try{
+        serverThread = new Thread(() -> {
+            try {
                 serverSocket = new ServerSocket(8080);
                 appendLog("Server started on port 8080 - waiting for clients...");
-                while (isRunning){
+
+                while (isRunning) {
                     Socket clientSocket = serverSocket.accept();
                     String clientIp = clientSocket.getInetAddress().getHostAddress();
-                    appendLog("Client connected from " + clientIp);
-                }
+                    OutputStream out = clientSocket.getOutputStream();
 
-            }catch(IOException e){
-                if (isRunning){
+                    // Send correct MJPEG header once per connection
+//                    out.write("HTTP/1.1 200 OK\r\n".getBytes());
+//                    out.write("Content-Type: multipart/x-mixed-replace; boundary=boundary\r\n\r\n".getBytes());
+//                    out.flush();
+
+                    out.write("HTTP/1.1 200 OK\r\n".getBytes());
+                    out.write("Access-Control-Allow-Origin: *\r\n".getBytes());
+                    out.write("Access-Control-Allow-Methods: GET\r\n".getBytes());
+                    out.write("Content-Type: multipart/x-mixed-replace; boundary=boundary\r\n\r\n".getBytes());
+                    out.flush();
+
+                    synchronized (connectedClients) {
+                        connectedClients.add(out);
+                    }
+
+                    appendLog("Client connected from " + clientIp + " - MJPEG stream ready");
+                }
+            } catch (IOException e) {
+                if (isRunning) {
                     appendLog("Server Error: " + e.getMessage());
                 }
             }
