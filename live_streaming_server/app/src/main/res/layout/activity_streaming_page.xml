@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Half screen for video preview (PreviewView) -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/preview_view"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#000000" />
+
+    <!-- Log area (scrollable) -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingTop="8dp">
+
+        <TextView
+            android:id="@+id/log_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Logs will appear here...\n(Example: Server started...)"
+            android:textSize="14sp"
+            android:textColor="@android:color/black"
+            android:background="#F5F5F5"
+            android:padding="8dp" />
+    </ScrollView>
+
+    <!-- Stop button at the bottom (red) -->
+    <Button
+        android:id="@+id/stop_streaming_button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="STOP STREAMING"
+        android:textSize="18sp"
+        android:textColor="@android:color/white"
+        android:backgroundTint="#F44336"
+    android:layout_marginTop="16dp" />
+
+</LinearLayout>
