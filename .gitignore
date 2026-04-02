@@ -1,0 +1,9 @@
+# Android
+live_streaming_server/.gradle/
+live_streaming_server/app/build/
+live_streaming_server/.idea/
+# React
+live_streaming_client/node_modules/
+live_streaming_client/build/
+# General
+*.DS_Store
